@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>RehabStep 1–10 受傷運動員動態復健輔助 App</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入 Google Fonts: Noto Sans TC 與 Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', '"Noto Sans TC"', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              DEFAULT: '#FF6B2B',
+              dark: '#E55617',
+              light: '#FFF3ED',
+              soft: '#FFE4D6',
+              muted: '#E07A4B',
+            },
+            canvas: '#F6F6F4',
+            surface: '#FFFFFF',
+            muted: '#F0EFEA',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* 全站字體與等寬數字設定，確保最小字級與數字跳動穩定 */
+    body {
+      font-family: 'Plus Jakarta Sans', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #ECECE8;
+      color: #18181B;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 隱藏手機滾動條但保留流暢滑動 */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* 自訂主觀疼痛指數滑桿樣式 */
+    input[type="range"].pain-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: #E4E4E7;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"].pain-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #FF6B2B;
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 2px 6px rgba(255, 107, 43, 0.35);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    input[type="range"].pain-slider::-webkit-slider-thumb:active {
+      transform: scale(1.12);
+    }
+
+    input[type="range"].pain-slider::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #FF6B2B;
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 2px 6px rgba(255, 107, 43, 0.35);
+      cursor: pointer;
+    }
+
+    /* 圓環計時器平滑動畫 */
+    .timer-ring-circle {
+      transition: stroke-dashoffset 0.35s linear;
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-2 sm:p-6">
+
+  <!-- 擬真手機外框 (390px x 844px) -->
+  <div id="phone-frame" class="relative w-full max-w-[390px] h-[844px] max-h-[94vh] bg-canvas rounded-[44px] border-[6px] border-[#18181B] shadow-[0_24px_60px_rgba(24,24,27,0.18)] overflow-hidden flex flex-col">
+
+    <!-- 頂部固定頁首 -->
+    <header class="shrink-0 pt-6 pb-3 px-6 bg-canvas flex items-start justify-between z-10">
+      <div>
+        <h1 id="header-title" class="text-[26px] font-extrabold tracking-tight text-[#18181B] leading-tight">今日</h1>
+        <p id="header-subtitle" class="text-xs font-medium text-[#71717A] mt-0.5">動態負荷與發炎保護課表</p>
+      </div>
+      <!-- 右上角當前等級膠囊 -->
+      <div class="mt-1 px-3.5 py-1.5 rounded-full bg-white border border-[#EAEAE6] shadow-xs flex items-center gap-1">
+        <span id="header-level-badge" class="text-xs font-bold text-[#3F3F46] tabular-nums">基礎 Lv. 4</span>
+      </div>
+    </header>
+
+    <!-- 可滾動內容區 -->
+    <main class="flex-1 overflow-y-auto no-scrollbar px-5 pb-28 space-y-4">
+
+      <!-- ==================== 分頁一：今日 ==================== -->
+      <section id="view-today" class="space-y-4">
+
+        <!-- 卡片 1：今日推薦強度（已移除下方狀態提示文字膠囊，保持簡潔俐落） -->
+        <div class="bg-white rounded-[24px] p-5 border border-[#EAEAE6] shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-[#71717A]">今日推薦強度</span>
+            <span id="today-phase-badge" class="px-3 py-1 rounded-full bg-brand-light text-brand text-xs font-bold">亞急性期</span>
+          </div>
+
+          <div class="flex items-baseline gap-2 mb-4">
+            <span id="today-level-display" class="text-[38px] font-black tracking-tight text-[#18181B] leading-none tabular-nums">Lv. 4</span>
+            <span class="text-sm font-semibold text-[#A1A1AA] tabular-nums">/ Lv. 1–10</span>
+          </div>
+
+          <!-- 10 格動態進度條 -->
+          <div id="level-segments-container" class="grid grid-cols-10 gap-1.5">
+            <!-- 由 JS 動態渲染 10 格膠囊 -->
+          </div>
+        </div>
+
+        <!-- 卡片 2：每日評估 -->
+        <div class="bg-white rounded-[24px] p-5 border border-[#EAEAE6] shadow-[0_2px_10px_rgba(0,0,0,0.02)] space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-[17px] font-bold text-[#18181B]">每日評估</h2>
+            <span class="text-xs font-medium text-[#A1A1AA]">即時連動課表強度</span>
+          </div>
+
+          <!-- 1. 主觀疼痛指數滑桿 -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <label for="pain-range" class="text-xs font-semibold text-[#3F3F46]">主觀疼痛指數</label>
+              <span id="pain-score-badge" class="px-2.5 py-0.5 rounded-full bg-brand-light text-brand text-xs font-bold tabular-nums">2 / 10</span>
+            </div>
+            <div class="pt-1">
+              <input id="pain-range" type="range" min="0" max="10" value="2" class="pain-slider" />
+            </div>
+            <div class="flex items-center justify-between text-xs font-medium text-[#A1A1AA]">
+              <span>0 無痛</span>
+              <span>5 中度</span>
+              <span>10 劇痛</span>
+            </div>
+          </div>
+
+          <!-- 2. 晨間僵硬／腫脹感三選一膠囊 -->
+          <div class="space-y-2">
+            <span class="block text-xs font-semibold text-[#3F3F46]">晨間僵硬／腫脹感</span>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" data-stiffness="none" class="stiffness-btn py-2.5 rounded-full text-xs font-bold bg-brand text-white transition-all cursor-pointer">無</button>
+              <button type="button" data-stiffness="mild" class="stiffness-btn py-2.5 rounded-full text-xs font-bold bg-[#F4F4F2] text-[#52525B] transition-all cursor-pointer">輕微</button>
+              <button type="button" data-stiffness="severe" class="stiffness-btn py-2.5 rounded-full text-xs font-bold bg-[#F4F4F2] text-[#52525B] transition-all cursor-pointer">明顯</button>
+            </div>
+          </div>
+
+          <!-- 3. HRV 生理恢復偵測唯讀資訊列（點擊可低調切換模擬正常／偏低） -->
+          <div id="hrv-status-card" role="button" tabindex="0" title="點擊切換模擬 HRV 正常 / 偏低狀態" class="bg-[#F6F6F4] hover:bg-[#EFEFED] active:scale-[0.99] transition-all rounded-[18px] px-4 py-3.5 flex items-center justify-between cursor-pointer">
+            <div class="flex items-center gap-3">
+              <span id="hrv-dot" class="w-2.5 h-2.5 rounded-full bg-[#E07A4B] shrink-0"></span>
+              <div>
+                <div class="text-xs font-bold text-[#18181B]">HRV 生理恢復偵測</div>
+                <div class="text-xs font-medium text-[#71717A] mt-0.5">依個人基準自動評估</div>
+              </div>
+            </div>
+            <span id="hrv-status-text" class="text-xs font-bold text-[#E07A4B] shrink-0">HRV數值正常</span>
+          </div>
+        </div>
+
+        <!-- 區塊 3：今日課表 -->
+        <div class="space-y-2.5 pt-1">
+          <div class="flex items-center justify-between px-1">
+            <h2 class="text-[17px] font-bold text-[#18181B]">今日課表</h2>
+            <span id="workout-count-label" class="text-xs font-medium text-[#A1A1AA]">共 3 項・動態適配</span>
+          </div>
+
+          <!-- 動態動作卡片容器 -->
+          <div id="workout-list-container" class="space-y-2.5">
+            <!-- 由 JS 動態渲染課表項目 -->
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ==================== 分頁二：進度 ==================== -->
+      <section id="view-progress" class="hidden space-y-4">
+
+        <!-- 卡片 1：月度負荷與發炎趨勢 -->
+        <div class="bg-white rounded-[24px] p-5 border border-[#EAEAE6] shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+          <div class="flex items-start justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-[17px] font-bold text-[#18181B]">月度負荷與發炎趨勢</h2>
+              <p class="text-xs font-medium text-[#71717A] mt-0.5">深橘線為訓練等級，淺橘柱為發炎指數</p>
+            </div>
+            <span class="px-3 py-1 rounded-full bg-brand-light text-brand text-xs font-bold shrink-0">趨勢穩定</span>
+          </div>
+
+          <!-- SVG 月度雙軸趨勢圖（6 個月份等距排列） -->
+          <div class="w-full pt-1">
+            <svg viewBox="0 0 316 132" class="w-full h-auto overflow-visible" aria-label="月度負荷與發炎趨勢圖">
+              <defs>
+                <linearGradient id="loadAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#FF6B2B" stop-opacity="0.18" />
+                  <stop offset="100%" stop-color="#FF6B2B" stop-opacity="0.0" />
+                </linearGradient>
+              </defs>
+
+              <!-- 水平參考線 -->
+              <line x1="10" y1="25" x2="306" y2="25" stroke="#F4F4F5" stroke-width="1" />
+              <line x1="10" y1="65" x2="306" y2="65" stroke="#F4F4F5" stroke-width="1" />
+              <line x1="10" y1="105" x2="306" y2="105" stroke="#E4E4E7" stroke-width="1" />
+
+              <!-- 本月垂直橘色虛線指示線 -->
+              <line x1="290" y1="25" x2="290" y2="105" stroke="#FF6B2B" stroke-width="1.5" stroke-dasharray="3 3" stroke-opacity="0.65" />
+
+              <!-- 6 個月份等距發炎反應柱狀 (X 中心: 30, 82, 134, 186, 238, 290，間距皆為 52) -->
+              <!-- 7月 -->
+              <rect x="23" y="45" width="14" height="60" rx="7" fill="#FF6B2B" fill-opacity="0.38" />
+              <!-- 8月 -->
+              <rect x="75" y="58" width="14" height="47" rx="7" fill="#FF6B2B" fill-opacity="0.22" />
+              <!-- 9月 -->
+              <rect x="127" y="40" width="14" height="65" rx="7" fill="#FF6B2B" fill-opacity="0.38" />
+              <!-- 10月 -->
+              <rect x="179" y="72" width="14" height="33" rx="7" fill="#FF6B2B" fill-opacity="0.22" />
+              <!-- 11月 -->
+              <rect x="231" y="82" width="14" height="23" rx="7" fill="#FF6B2B" fill-opacity="0.22" />
+              <!-- 本月 -->
+              <rect x="283" y="76" width="14" height="29" rx="7" fill="#FF6B2B" fill-opacity="0.45" />
+
+              <!-- 訓練等級折線下方漸層面積 -->
+              <polygon points="30,86 82,76 134,84 186,66 238,54 290,60 290,105 30,105" fill="url(#loadAreaGrad)" />
+
+              <!-- 訓練等級亮橘折線 -->
+              <polyline
+                fill="none"
+                stroke="#FF6B2B"
+                stroke-width="3"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                points="30,86 82,76 134,84 186,66 238,54 290,60"
+              />
+
+              <!-- 本月末端亮橘圓點 -->
+              <circle cx="290" cy="60" r="5.5" fill="#FF6B2B" stroke="#FFFFFF" stroke-width="2" />
+
+              <!-- 6 個月份等距標籤（最小 12px 字級，間距均為 52） -->
+              <text x="30" y="125" text-anchor="middle" fill="#71717A" font-size="12" font-weight="500">7月</text>
+              <text x="82" y="125" text-anchor="middle" fill="#71717A" font-size="12" font-weight="500">8月</text>
+              <text x="134" y="125" text-anchor="middle" fill="#71717A" font-size="12" font-weight="500">9月</text>
+              <text x="186" y="125" text-anchor="middle" fill="#71717A" font-size="12" font-weight="500">10月</text>
+              <text x="238" y="125" text-anchor="middle" fill="#71717A" font-size="12" font-weight="500">11月</text>
+              <text x="290" y="125" text-anchor="middle" fill="#18181B" font-size="12" font-weight="700">本月</text>
+            </svg>
+          </div>
+        </div>
+
+        <!-- 卡片 2：重返賽場里程碑（乾淨無外圍光環的亮橘色圓角長方形百分比標籤＋向下三角指標） -->
+        <div class="bg-white rounded-[24px] p-5 border border-[#EAEAE6] shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-[17px] font-bold text-[#18181B]">重返賽場里程碑</h2>
+            <span id="milestone-level-text" class="text-xs font-bold text-brand tabular-nums">Lv. 4 / 10</span>
+          </div>
+
+          <!-- 進度條＋上方懸浮亮橘圓角長方形氣泡 -->
+          <div class="relative pt-11 pb-1">
+            <!-- 懸浮定位氣泡容器（無外圍光環） -->
+            <div id="milestone-pin" style="left: 40%;" class="absolute top-0 -translate-x-1/2 flex flex-col items-center transition-all duration-300 pointer-events-none z-10">
+              <!-- 乾淨無光環的亮橘色圓角長方形標籤 -->
+              <div class="bg-[#FF6B2B] text-white text-xs font-extrabold px-3 py-1 rounded-xl shadow-[0_4px_10px_rgba(255,107,43,0.28)] tabular-nums leading-tight whitespace-nowrap">
+                <span id="milestone-percent-text">40%</span>
+              </div>
+              <!-- 緊貼正下方的亮橘色向下三角形指標 (▼) -->
+              <div class="w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[6px] border-t-[#FF6B2B]"></div>
+            </div>
+
+            <!-- 圓角進度條軌道 -->
+            <div class="w-full h-3 bg-[#F0EFEA] rounded-full overflow-hidden">
+              <div id="milestone-bar-fill" style="width: 40%;" class="h-full bg-[#FF6B2B] rounded-full transition-all duration-300"></div>
+            </div>
+          </div>
+
+          <p class="text-xs font-medium text-[#71717A] leading-relaxed mt-3">
+            連續 3 次訓練後 24 小時內無腫脹波動，即可安全解鎖下一等級。
+          </p>
+        </div>
+
+        <!-- 卡片 3：1–10 級復健階梯總覽 -->
+        <div class="bg-white rounded-[24px] p-5 border border-[#EAEAE6] shadow-[0_2px_10px_rgba(0,0,0,0.02)] space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-[17px] font-bold text-[#18181B]">1–10 級復健階梯總覽</h2>
+            <span id="ladder-current-badge" class="px-3 py-1 rounded-full bg-brand-light text-brand text-xs font-bold tabular-nums">目前 Lv. 4</span>
+          </div>
+
+          <!-- 1–10 級階梯列表容器 -->
+          <div id="ladder-list-container" class="space-y-2.5">
+            <!-- 由 JS 動態渲染 Lv. 1–10 階梯 -->
+          </div>
+        </div>
+
+      </section>
+
+    </main>
+
+    <!-- 底部懸浮膠囊導覽列（水平並排圖示與文字） -->
+    <nav class="absolute bottom-5 left-1/2 -translate-x-1/2 w-[310px] bg-white/95 backdrop-blur-md p-1.5 rounded-full border border-[#EAEAE6] shadow-[0_10px_30px_rgba(24,24,27,0.10)] grid grid-cols-2 gap-1 z-20">
+      <button type="button" id="tab-today" class="flex flex-row items-center justify-center gap-2 py-2.5 px-4 rounded-full bg-[#FFF0E8] text-brand text-xs font-bold whitespace-nowrap transition-all cursor-pointer">
+        <!-- 房子圖示 -->
+        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 10.5L12 3l9 7.5" />
+          <path d="M5 9.5V19a1 1 0 001 1h12a1 1 0 001-1V9.5" />
+        </svg>
+        <span>今日</span>
+      </button>
+
+      <button type="button" id="tab-progress" class="flex flex-row items-center justify-center gap-2 py-2.5 px-4 rounded-full bg-transparent text-[#71717A] text-xs font-bold whitespace-nowrap transition-all cursor-pointer">
+        <!-- 折線圖示 -->
+        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
+          <polyline points="16 7 22 7 22 13" />
+        </svg>
+        <span>進度</span>
+      </button>
+    </nav>
+
+    <!-- ==================== 全螢幕大圓環倒數計時器彈窗 ==================== -->
+    <div id="timer-modal" class="hidden absolute inset-0 bg-canvas z-40 flex flex-col justify-between p-6">
+      <!-- 頂部返回按鈕與組數膠囊 -->
+      <div class="flex items-center justify-between pt-2">
+        <button type="button" id="timer-close-btn" aria-label="關閉計時器" class="w-11 h-11 rounded-full bg-white border border-[#EAEAE6] flex items-center justify-center text-[#18181B] shadow-xs active:scale-95 transition-transform cursor-pointer">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+
+        <div class="px-4 py-1.5 rounded-full bg-white border border-[#EAEAE6] text-xs font-bold text-[#3F3F46] tabular-nums shadow-xs">
+          組數 <span id="timer-set-display">1 / 3</span>
+        </div>
+
+        <div class="w-11"></div>
+      </div>
+
+      <!-- 中央動作資訊與純淨大圓環計時器 -->
+      <div class="flex flex-col items-center text-center my-auto">
+        <span class="px-3.5 py-1 rounded-full bg-brand-light text-brand text-xs font-bold mb-3">
+          痛感超過 3 分即停
+        </span>
+
+        <h3 id="timer-exercise-name" class="text-[24px] font-extrabold text-[#18181B] tracking-tight">
+          靜態靠牆微蹲
+        </h3>
+        <p id="timer-exercise-target" class="text-xs font-medium text-[#71717A] mt-1 mb-8">
+          目標肌群：股四頭肌耐力建立
+        </p>
+
+        <!-- 大圓環進度條（中央僅保留純淨倒數數字） -->
+        <div class="relative w-[228px] h-[228px] flex items-center justify-center">
+          <svg class="w-full h-full" viewBox="0 0 220 220">
+            <!-- 底色軌道圓環 -->
+            <circle cx="110" cy="110" r="96" fill="none" stroke="#EAEAE6" stroke-width="12" />
+            <!-- 亮橘進度圓環 -->
+            <circle id="timer-progress-ring" class="timer-ring-circle" cx="110" cy="110" r="96" fill="none" stroke="#FF6B2B" stroke-width="12" stroke-linecap="round" stroke-dasharray="603.19" stroke-dashoffset="0" />
+          </svg>
+
+          <!-- 純數字倒數時間 -->
+          <div class="absolute inset-0 flex items-center justify-center">
+            <span id="timer-time-display" class="text-[44px] font-black text-[#18181B] tracking-tight tabular-nums leading-none">
+              00:30
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 底部兩個主要控制按鈕（已移除紅色保護停止按鈕） -->
+      <div class="space-y-3 pb-3">
+        <button type="button" id="timer-toggle-btn" class="w-full py-4 rounded-full bg-brand hover:bg-brand-dark text-white text-[15px] font-bold shadow-[0_8px_20px_rgba(255,107,43,0.28)] active:scale-[0.99] transition-all cursor-pointer">
+          開始計時
+        </button>
+
+        <button type="button" id="timer-complete-set-btn" class="w-full py-4 rounded-full bg-white border border-[#EAEAE6] text-[#18181B] text-[15px] font-bold hover:bg-[#FAFAFA] active:scale-[0.99] transition-all cursor-pointer">
+          完成本組
+        </button>
+      </div>
+    </div>
+
+    <!-- 輕量提示氣泡 (Toast) -->
+    <div id="toast-banner" class="hidden absolute top-20 left-1/2 -translate-x-1/2 bg-[#18181B] text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg z-50 whitespace-nowrap transition-opacity">
+      已完成本組訓練！
+    </div>
+
+  </div>
+
+  <script>
+    // ==================== 1. 系統資料定義（Lv. 1–10 階梯與指定動作名稱） ====================
+    const LEVEL_STAGES = [
+      { level: 1, title: '關節減壓與無痛等長啟動', phase: '急性保護期' },
+      { level: 2, title: '低負荷靜態穩定與循環促進', phase: '急性保護期' },
+      { level: 3, title: '基礎活動度與輕量控制', phase: '急性保護期' },
+      { level: 4, title: '中等張力耐力與離心適應', phase: '亞急性期' },
+      { level: 5, title: '單側閉鎖鏈控制與平衡進階', phase: '亞急性期' },
+      { level: 6, title: '漸進式負重離心強化', phase: '亞急性期' },
+      { level: 7, title: '動態減速與多向肌力整合', phase: '功能重建期' },
+      { level: 8, title: '低衝擊增強式落地緩衝', phase: '功能重建期' },
+      { level: 9, title: '專項變向敏捷與爆發力過渡', phase: '重返賽場期' },
+      { level: 10, title: '高強度競技負荷與賽場模擬', phase: '重返賽場期' }
+    ];
+
+    // 依據等級動態適配的課表動作庫（完整採用所有指定動作名稱）
+    const WORKOUT_BY_LEVEL = {
+      1: [
+        { id: 'w1-1', name: '足踝幫浦訓練', target: '促進下肢循環與消腫', meta: '3 組 × 20 秒・無痛活動範圍', sets: 3, seconds: 20 },
+        { id: 'w1-2', name: '靜態靠牆半蹲', target: '股四頭肌低張力啟動', meta: '2 組 × 20 秒・微幅屈膝維持', sets: 2, seconds: 20 },
+        { id: 'w1-3', name: '單腳靜態平衡', target: '本體感覺與踝膝微調', meta: '2 組 × 20 秒・雙手可輕扶牆面', sets: 2, seconds: 20 }
+      ],
+      2: [
+        { id: 'w2-1', name: '足踝幫浦訓練', target: '關節滑動與代謝循環', meta: '3 組 × 25 秒・節奏平穩控制', sets: 3, seconds: 25 },
+        { id: 'w2-2', name: '靜態靠牆微蹲', target: '股四頭肌基礎等長耐力', meta: '2 組 × 25 秒・無痛角度維持', sets: 2, seconds: 25 },
+        { id: 'w2-3', name: '單腳靜態平衡', target: '單側下肢靜態穩定控制', meta: '3 組 × 20 秒・保持骨盆水平', sets: 3, seconds: 20 }
+      ],
+      3: [
+        { id: 'w3-1', name: '靜態靠牆微蹲', target: '股四頭肌耐力與肌腱適應', meta: '3 組 × 25 秒・膝關節對齊腳尖', sets: 3, seconds: 25 },
+        { id: 'w3-2', name: '雙腳提踵離心訓練', target: '阿基里斯腱與小腿離心控制', meta: '3 組 × 10 次・3 秒緩慢下放', sets: 3, seconds: 30 },
+        { id: 'w3-3', name: '單腳靜態平衡', target: '動態前庭與本體感覺穩定', meta: '3 組 × 25 秒・雙側交替執行', sets: 3, seconds: 25 }
+      ],
+      4: [
+        { id: 'w4-1', name: '靜態靠牆微蹲', target: '股四頭肌耐力建立', meta: '3 組 × 30 秒・無痛張力維持', sets: 3, seconds: 30 },
+        { id: 'w4-2', name: '斜板離心訓練', target: '髕腱離心負荷適應', meta: '3 組 × 10 次・3 秒慢速下蹲', sets: 3, seconds: 30 },
+        { id: 'w4-3', name: '單腳靜態平衡', target: '下肢本體感覺與核心穩定', meta: '3 組 × 25 秒・視線直視前方', sets: 3, seconds: 25 }
+      ],
+      5: [
+        { id: 'w5-1', name: '斜板離心訓練', target: '肌腱膠原重塑與張力耐受', meta: '3 組 × 12 次・3 秒控制下放', sets: 3, seconds: 35 },
+        { id: 'w5-2', name: '箱上單腳深蹲', target: '單側臀肌與股四頭肌控制', meta: '3 組 × 8 次・膝蓋穩定不內扣', sets: 3, seconds: 30 },
+        { id: 'w5-3', name: '雙腳提踵離心訓練', target: '後側動力鏈離心強度', meta: '3 組 × 12 次・全程慢速控制', sets: 3, seconds: 35 }
+      ],
+      6: [
+        { id: 'w6-1', name: '箱上單腳深蹲', target: '單側閉鎖鏈肌力與對稱性', meta: '3 組 × 10 次・控制觸箱即起', sets: 3, seconds: 35 },
+        { id: 'w6-2', name: '向前弓箭步', target: '矢狀面減速與重心轉移', meta: '3 組 × 10 次・前腳穩定支撐', sets: 3, seconds: 30 },
+        { id: 'w6-3', name: '斜板離心訓練', target: '高張力肌腱耐受訓練', meta: '3 組 × 12 次・保持軀幹直立', sets: 3, seconds: 35 }
+      ],
+      7: [
+        { id: 'w7-1', name: '向前弓箭步', target: '動態減速制動與下肢剛性', meta: '3 組 × 12 次・雙側交替推進', sets: 3, seconds: 35 },
+        { id: 'w7-2', name: '箱上單腳深蹲', target: '單腳離心與向心發力整合', meta: '4 組 × 10 次・節奏穩定流暢', sets: 4, seconds: 35 },
+        { id: 'w7-3', name: '低幅度雙腳落地訓練', target: '神經肌肉落地吸震啟動', meta: '3 組 × 8 次・輕柔無聲著地', sets: 3, seconds: 25 }
+      ],
+      8: [
+        { id: 'w8-1', name: '低幅度雙腳落地訓練', target: '快速吸震與膝踝協調緩衝', meta: '4 組 × 10 次・落地穩定停頓 2 秒', sets: 4, seconds: 30 },
+        { id: 'w8-2', name: '向前弓箭步', target: '多角度重心制動與爆發回推', meta: '3 組 × 12 次・強化核心抗旋轉', sets: 3, seconds: 35 },
+        { id: 'w8-3', name: '箱上單腳深蹲', target: '單腿高負荷穩定支撐', meta: '3 組 × 12 次・維持動作高品質', sets: 3, seconds: 40 }
+      ],
+      9: [
+        { id: 'w9-1', name: '低幅度雙腳落地訓練', target: '連續彈性勢能與落地控制', meta: '4 組 × 12 次・保持雙膝對齊', sets: 4, seconds: 30 },
+        { id: 'w9-2', name: '向前弓箭步', target: '高速跨步急停與蹬伸', meta: '4 組 × 12 次・模擬場上變向節奏', sets: 4, seconds: 35 },
+        { id: 'w9-3', name: '箱上單腳深蹲', target: '單側肌力耐力鞏固', meta: '3 組 × 12 次・全幅度穩定控制', sets: 3, seconds: 40 }
+      ],
+      10: [
+        { id: 'w10-1', name: '低幅度雙腳落地訓練', target: '競技級落地衝擊吸收與反應', meta: '4 組 × 15 次・高專注度精準落地', sets: 4, seconds: 35 },
+        { id: 'w10-2', name: '向前弓箭步', target: '高強度變向制動與爆發推進', meta: '4 組 × 14 次・雙側力量均衡輸出', sets: 4, seconds: 40 },
+        { id: 'w10-3', name: '箱上單腳深蹲', target: '重返賽場單腿肌力標準測試', meta: '4 組 × 12 次・無痛且動作流暢', sets: 4, seconds: 40 }
+      ]
+    };
+
+    // ==================== 2. 應用程式狀態管理 ====================
+    const state = {
+      activeTab: 'today',       // 'today' | 'progress'
+      baseLevel: 4,             // 選手目前所處基準等級 (Lv. 4)
+      recommendedLevel: 4,      // 依每日評估即時計算後的今日推薦等級
+      painScore: 2,             // 主觀疼痛指數 (0 - 10)
+      stiffness: 'none',        // 'none' | 'mild' | 'severe'
+      hrvLow: false,            // false = HRV數值正常, true = HRV數值偏低
+      completedWorkouts: {},    // 紀錄已勾選完成的動作 id
+      timer: {
+        isOpen: false,
+        exercise: null,
+        currentSet: 1,
+        totalSets: 3,
+        duration: 30,
+        remaining: 30,
+        running: false,
+        intervalId: null
+      }
+    };
+
+    // ==================== 3. 評估聯動演算法 ====================
+    function recalculateRecommendedLevel() {
+      let delta = 0;
+
+      // 疼痛指數影響
+      if (state.painScore >= 6) {
+        delta -= 2;
+      } else if (state.painScore >= 4) {
+        delta -= 1;
+      } else if (state.painScore <= 1 && state.stiffness === 'none' && !state.hrvLow) {
+        // 狀態極佳時可維持或微幅測試進階
+        delta = 0;
+      }
+
+      // 晨間僵硬／腫脹感影響
+      if (state.stiffness === 'severe') {
+        delta -= 1;
+      } else if (state.stiffness === 'mild' && state.painScore >= 3) {
+        delta -= 1;
+      }
+
+      // HRV 偏低自動保護降載
+      if (state.hrvLow) {
+        delta -= 1;
+      }
+
+      const nextLevel = Math.max(1, Math.min(10, state.baseLevel + delta));
+      state.recommendedLevel = nextLevel;
+    }
+
+    // ==================== 4. UI 渲染函式 ====================
+    function renderAll() {
+      recalculateRecommendedLevel();
+      renderHeader();
+      renderTodayView();
+      renderProgressView();
+    }
+
+    function renderHeader() {
+      const titleEl = document.getElementById('header-title');
+      const subtitleEl = document.getElementById('header-subtitle');
+      const badgeEl = document.getElementById('header-level-badge');
+
+      if (state.activeTab === 'today') {
+        titleEl.textContent = '今日';
+        subtitleEl.textContent = '動態負荷與發炎保護課表';
+      } else {
+        titleEl.textContent = '進度';
+        subtitleEl.textContent = 'Lv. 1–10 恢復階梯與發炎軌跡';
+      }
+
+      badgeEl.textContent = `基礎 Lv. ${state.baseLevel}`;
+    }
+
+    function renderTodayView() {
+      const stageInfo = LEVEL_STAGES[state.recommendedLevel - 1];
+
+      // 1. 今日推薦強度卡片
+      document.getElementById('today-phase-badge').textContent = stageInfo.phase;
+      document.getElementById('today-level-display').textContent = `Lv. ${state.recommendedLevel}`;
+
+      // 10 格進度條
+      const segmentsContainer = document.getElementById('level-segments-container');
+      segmentsContainer.innerHTML = '';
+      for (let i = 1; i <= 10; i++) {
+        const seg = document.createElement('div');
+        const isActive = i <= state.recommendedLevel;
+        seg.className = `h-2 rounded-full transition-all duration-300 ${isActive ? 'bg-brand' : 'bg-[#E4E4E7]'}`;
+        segmentsContainer.appendChild(seg);
+      }
+
+      // 2. 疼痛滑桿數值顯示
+      const painBadge = document.getElementById('pain-score-badge');
+      painBadge.textContent = `${state.painScore} / 10`;
+      if (state.painScore >= 5) {
+        painBadge.className = 'px-2.5 py-0.5 rounded-full bg-[#FEE2E2] text-[#DC2626] text-xs font-bold tabular-nums';
+      } else {
+        painBadge.className = 'px-2.5 py-0.5 rounded-full bg-brand-light text-brand text-xs font-bold tabular-nums';
+      }
+
+      // 3. 晨間僵硬膠囊按鈕樣式
+      document.querySelectorAll('.stiffness-btn').forEach(btn => {
+        const val = btn.getAttribute('data-stiffness');
+        if (val === state.stiffness) {
+          btn.className = 'stiffness-btn py-2.5 rounded-full text-xs font-bold bg-brand text-white transition-all cursor-pointer shadow-xs';
+        } else {
+          btn.className = 'stiffness-btn py-2.5 rounded-full text-xs font-bold bg-[#F4F4F2] text-[#52525B] hover:bg-[#EAEAE6] transition-all cursor-pointer';
+        }
+      });
+
+      // 4. HRV 生理恢復偵測顯示（暖橘色 #E07A4B 正常 / 亮橘色 #FF6B2B 偏低）
+      const hrvDot = document.getElementById('hrv-dot');
+      const hrvText = document.getElementById('hrv-status-text');
+      if (state.hrvLow) {
+        hrvDot.className = 'w-2.5 h-2.5 rounded-full bg-brand shrink-0';
+        hrvText.className = 'text-xs font-bold text-brand shrink-0';
+        hrvText.textContent = 'HRV數值偏低';
+      } else {
+        hrvDot.className = 'w-2.5 h-2.5 rounded-full bg-[#E07A4B] shrink-0';
+        hrvText.className = 'text-xs font-bold text-[#E07A4B] shrink-0';
+        hrvText.textContent = 'HRV數值正常';
+      }
+
+      // 5. 今日課表卡片列表
+      const workouts = WORKOUT_BY_LEVEL[state.recommendedLevel] || WORKOUT_BY_LEVEL[4];
+      document.getElementById('workout-count-label').textContent = `共 ${workouts.length} 項・動態適配`;
+
+      const listContainer = document.getElementById('workout-list-container');
+      listContainer.innerHTML = '';
+
+      workouts.forEach(item => {
+        const isDone = !!state.completedWorkouts[item.id];
+        const card = document.createElement('div');
+        card.className = `bg-white rounded-[22px] p-4 border transition-all flex items-center justify-between gap-3 ${
+          isDone ? 'border-brand-soft bg-[#FFFDFB]' : 'border-[#EAEAE6]'
+        }`;
+
+        card.innerHTML = `
+          <div class="flex items-center gap-3.5 min-w-0">
+            <button type="button" data-check-id="${item.id}" aria-label="標記完成 ${item.name}"
+              class="w-7 h-7 rounded-full border-2 flex items-center justify-center shrink-0 transition-all cursor-pointer ${
+                isDone
+                  ? 'bg-brand-soft border-brand-muted text-brand-muted'
+                  : 'border-[#D4D4D8] bg-white hover:border-brand'
+              }">
+              ${
+                isDone
+                  ? '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
+                  : ''
+              }
+            </button>
+            <div class="min-w-0">
+              <div class="text-[15px] font-bold ${isDone ? 'text-[#71717A] line-through' : 'text-[#18181B]'} truncate">
+                ${item.name}
+              </div>
+              <div class="text-xs font-medium text-[#71717A] mt-0.5 truncate">${item.target}</div>
+              <div class="text-xs font-medium text-[#A1A1AA] mt-0.5 tabular-nums truncate">${item.meta}</div>
+            </div>
+          </div>
+
+          <button type="button" data-play-id="${item.id}" aria-label="開始計時 ${item.name}"
+            class="w-11 h-11 rounded-full bg-brand hover:bg-brand-dark text-white flex items-center justify-center shrink-0 shadow-[0_4px_12px_rgba(255,107,43,0.28)] active:scale-95 transition-all cursor-pointer">
+            <svg class="w-4 h-4 translate-x-[1px]" viewBox="0 0 24 24" fill="currentColor">
+              <polygon points="6 4 20 12 6 20 6 4" />
+            </svg>
+          </button>
+        `;
+
+        listContainer.appendChild(card);
+      });
+
+      // 綁定勾選與播放按鈕事件
+      listContainer.querySelectorAll('[data-check-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-check-id');
+          state.completedWorkouts[id] = !state.completedWorkouts[id];
+          renderTodayView();
+        });
+      });
+
+      listContainer.querySelectorAll('[data-play-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-play-id');
+          const targetWorkout = workouts.find(w => w.id === id);
+          if (targetWorkout) {
+            openTimerModal(targetWorkout);
+          }
+        });
+      });
+    }
+
+    function renderProgressView() {
+      const currentLv = state.baseLevel;
+      const percent = currentLv * 10;
+
+      // 更新里程碑文字與進度條寬度
+      document.getElementById('milestone-level-text').textContent = `Lv. ${currentLv} / 10`;
+      document.getElementById('milestone-percent-text').textContent = `${percent}%`;
+      document.getElementById('milestone-bar-fill').style.width = `${percent}%`;
+
+      // 計算懸浮圓角長方形氣泡位置（加上邊界防裁切微調，確保 10% 與 100% 不超出卡片左右邊緣）
+      const clampedLeft = Math.max(9, Math.min(91, percent));
+      document.getElementById('milestone-pin').style.left = `${clampedLeft}%`;
+
+      // 更新 1–10 級復健階梯總覽
+      document.getElementById('ladder-current-badge').textContent = `目前 Lv. ${currentLv}`;
+      const ladderContainer = document.getElementById('ladder-list-container');
+      ladderContainer.innerHTML = '';
+
+      LEVEL_STAGES.forEach(stage => {
+        const isPassed = stage.level < currentLv;
+        const isCurrent = stage.level === currentLv;
+
+        const row = document.createElement('div');
+
+        if (isPassed) {
+          // 已通過：柔和淺橘底圓標 (#FFE4D6) 搭配暖橘數字與暖橘「已通過」文字 (#E07A4B)
+          row.className = 'rounded-[18px] bg-[#F7F7F5] px-4 py-3.5 flex items-center justify-between gap-3';
+          row.innerHTML = `
+            <div class="flex items-center gap-3.5 min-w-0">
+              <div class="w-8 h-8 rounded-full bg-brand-soft text-brand-muted text-xs font-extrabold flex items-center justify-center shrink-0 tabular-nums">
+                ${stage.level}
+              </div>
+              <div class="min-w-0">
+                <div class="text-sm font-bold text-[#18181B] truncate">${stage.title}</div>
+                <div class="text-xs font-medium text-[#71717A] mt-0.5">${stage.phase}</div>
+              </div>
+            </div>
+            <span class="text-xs font-bold text-brand-muted shrink-0">已通過</span>
+          `;
+        } else if (isCurrent) {
+          // 目前執行：亮橘實心圓標與亮橘邊框
+          row.className = 'rounded-[18px] bg-[#FFF8F4] border border-[#FFCEB8] px-4 py-3.5 flex items-center justify-between gap-3';
+          row.innerHTML = `
+            <div class="flex items-center gap-3.5 min-w-0">
+              <div class="w-8 h-8 rounded-full bg-brand text-white text-xs font-extrabold flex items-center justify-center shrink-0 tabular-nums shadow-xs">
+                ${stage.level}
+              </div>
+              <div class="min-w-0">
+                <div class="text-sm font-bold text-[#18181B] truncate">${stage.title}</div>
+                <div class="text-xs font-medium text-[#71717A] mt-0.5">${stage.phase}</div>
+              </div>
+            </div>
+            <span class="text-xs font-bold text-brand shrink-0">目前執行</span>
+          `;
+        } else {
+          // 未解鎖：柔和暖灰底 (#F0EFEA)
+          row.className = 'rounded-[18px] bg-[#F7F7F5] px-4 py-3.5 flex items-center justify-between gap-3 opacity-80';
+          row.innerHTML = `
+            <div class="flex items-center gap-3.5 min-w-0">
+              <div class="w-8 h-8 rounded-full bg-[#ECECE7] text-[#71717A] text-xs font-bold flex items-center justify-center shrink-0 tabular-nums">
+                ${stage.level}
+              </div>
+              <div class="min-w-0">
+                <div class="text-sm font-bold text-[#52525B] truncate">${stage.title}</div>
+                <div class="text-xs font-medium text-[#8E8E93] mt-0.5">${stage.phase}</div>
+              </div>
+            </div>
+            <span class="text-xs font-medium text-[#8E8E93] shrink-0">未解鎖</span>
+          `;
+        }
+
+        ladderContainer.appendChild(row);
+      });
+    }
+
+    // ==================== 5. 大圓環計時器互動邏輯 ====================
+    const RING_CIRCUMFERENCE = 2 * Math.PI * 96; // r=96 -> 603.19
+
+    function formatSeconds(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function updateTimerUI() {
+      const t = state.timer;
+      document.getElementById('timer-set-display').textContent = `${t.currentSet} / ${t.totalSets}`;
+      document.getElementById('timer-time-display').textContent = formatSeconds(t.remaining);
+
+      const ratio = t.duration > 0 ? t.remaining / t.duration : 0;
+      const offset = RING_CIRCUMFERENCE * (1 - ratio);
+      document.getElementById('timer-progress-ring').style.strokeDashoffset = offset;
+
+      const toggleBtn = document.getElementById('timer-toggle-btn');
+      toggleBtn.textContent = t.running ? '暫停計時' : '開始計時';
+    }
+
+    function stopTimerInterval() {
+      if (state.timer.intervalId) {
+        clearInterval(state.timer.intervalId);
+        state.timer.intervalId = null;
+      }
+      state.timer.running = false;
+    }
+
+    function openTimerModal(workout) {
+      stopTimerInterval();
+      state.timer = {
+        isOpen: true,
+        exercise: workout,
+        currentSet: 1,
+        totalSets: workout.sets || 3,
+        duration: workout.seconds || 30,
+        remaining: workout.seconds || 30,
+        running: false,
+        intervalId: null
+      };
+
+      document.getElementById('timer-exercise-name').textContent = workout.name;
+      document.getElementById('timer-exercise-target').textContent = `目標肌群：${workout.target}`;
+      updateTimerUI();
+
+      document.getElementById('timer-modal').classList.remove('hidden');
+    }
+
+    function closeTimerModal() {
+      stopTimerInterval();
+      state.timer.isOpen = false;
+      document.getElementById('timer-modal').classList.add('hidden');
+    }
+
+    function toggleTimerRun() {
+      const t = state.timer;
+      if (t.running) {
+        stopTimerInterval();
+        updateTimerUI();
+        return;
+      }
+
+      if (t.remaining <= 0) {
+        t.remaining = t.duration;
+      }
+
+      t.running = true;
+      updateTimerUI();
+
+      t.intervalId = setInterval(() => {
+        if (t.remaining > 1) {
+          t.remaining -= 1;
+          updateTimerUI();
+        } else {
+          t.remaining = 0;
+          stopTimerInterval();
+          updateTimerUI();
+          showToast('本組倒數完成！可點擊「完成本組」繼續');
+        }
+      }, 1000);
+    }
+
+    function completeCurrentSet() {
+      const t = state.timer;
+      stopTimerInterval();
+
+      if (t.currentSet < t.totalSets) {
+        t.currentSet += 1;
+        t.remaining = t.duration;
+        updateTimerUI();
+        showToast(`已完成第 ${t.currentSet - 1} 組，進入第 ${t.currentSet} 組`);
+      } else {
+        // 全部組數完成，自動勾選該動作並關閉計時器
+        if (t.exercise) {
+          state.completedWorkouts[t.exercise.id] = true;
+        }
+        closeTimerModal();
+        renderTodayView();
+        showToast(`太棒了！「${t.exercise ? t.exercise.name : '訓練'}」已全部完成`);
+      }
+    }
+
+    let toastTimeout = null;
+    function showToast(msg) {
+      const toast = document.getElementById('toast-banner');
+      toast.textContent = msg;
+      toast.classList.remove('hidden');
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2200);
+    }
+
+    // ==================== 6. 事件綁定與初始化 ====================
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      const tabTodayBtn = document.getElementById('tab-today');
+      const tabProgressBtn = document.getElementById('tab-progress');
+      const viewToday = document.getElementById('view-today');
+      const viewProgress = document.getElementById('view-progress');
+
+      if (tabName === 'today') {
+        tabTodayBtn.className = 'flex flex-row items-center justify-center gap-2 py-2.5 px-4 rounded-full bg-[#FFF0E8] text-brand text-xs font-bold whitespace-nowrap transition-all cursor-pointer';
+        tabProgressBtn.className = 'flex flex-row items-center justify-center gap-2 py-2.5 px-4 rounded-full bg-transparent text-[#71717A] text-xs font-bold whitespace-nowrap transition-all cursor-pointer';
+        viewToday.classList.remove('hidden');
+        viewProgress.classList.add('hidden');
+      } else {
+        tabProgressBtn.className = 'flex flex-row items-center justify-center gap-2 py-2.5 px-4 rounded-full bg-[#FFF0E8] text-brand text-xs font-bold whitespace-nowrap transition-all cursor-pointer';
+        tabTodayBtn.className = 'flex flex-row items-center justify-center gap-2 py-2.5 px-4 rounded-full bg-transparent text-[#71717A] text-xs font-bold whitespace-nowrap transition-all cursor-pointer';
+        viewProgress.classList.remove('hidden');
+        viewToday.classList.add('hidden');
+      }
+
+      renderHeader();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      // 分頁切換
+      document.getElementById('tab-today').addEventListener('click', () => switchTab('today'));
+      document.getElementById('tab-progress').addEventListener('click', () => switchTab('progress'));
+
+      // 主觀疼痛指數滑桿
+      const painSlider = document.getElementById('pain-range');
+      painSlider.addEventListener('input', (e) => {
+        state.painScore = parseInt(e.target.value, 10);
+        renderAll();
+      });
+
+      // 晨間僵硬膠囊
+      document.querySelectorAll('.stiffness-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.stiffness = btn.getAttribute('data-stiffness');
+          renderAll();
+        });
+      });
+
+      // HRV 資訊列點擊切換模擬正常／偏低
+      const hrvCard = document.getElementById('hrv-status-card');
+      hrvCard.addEventListener('click', () => {
+        state.hrvLow = !state.hrvLow;
+        renderAll();
+      });
+
+      // 計時器彈窗控制
+      document.getElementById('timer-close-btn').addEventListener('click', closeTimerModal);
+      document.getElementById('timer-toggle-btn').addEventListener('click', toggleTimerRun);
+      document.getElementById('timer-complete-set-btn').addEventListener('click', completeCurrentSet);
+
+      // 初始完整渲染
+      renderAll();
+    });
+  </script>
+</body>
+</html>
